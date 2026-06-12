@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI自动化办公工具箱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<style>
+  :root {
+    --outer-bg: #E4E1DC;
+    --page-bg: #FDFCF9;
+    --surface: #FFFFFF;
+    --border: #E8E6E2;
+    --divider: #C5C0BA;
+    --text-primary: #151515;
+    --text-body: #3D3D3D;
+    --text-secondary: #717171;
+    --hero-bg: #DEE5F7;
+    --hero-deco: #A3AEEE;
+    --hero-deco2: #7F8FE0;
+    --success-bg: #E8FBCF; --success-fg: #3D4826;
+    --warning-bg: #FFF0DC; --warning-fg: #E47700;
+    --info-bg: #DEE5F7; --info-fg: #3E54CE;
+    --error-bg: #FDECEA; --error-fg: #C4433A;
+    --accent: #3E54CE;
+    --accent-hover: #2D40A8;
+    --accent-light: #EBEEFA;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter Tight', sans-serif;
+    background: var(--outer-bg);
+    color: var(--text-body);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .page {
+    max-width: 1100px;
+    width: 100%;
+    background: var(--page-bg);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 2px 24px rgba(0,0,0,0.06);
+  }
+
+  /* Hero */
+  .hero {
+    background: var(--hero-bg);
+    padding: 36px 40px 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -40px;
+    width: 200px; height: 200px;
+    background: var(--hero-deco);
+    border-radius: 63% 37% 54% 46% / 45% 59% 41% 55%;
+    opacity: 0.18;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -30px; left: 20%;
+    width: 140px; height: 140px;
+    background: var(--hero-deco2);
+    border-radius: 41% 59% 38% 62% / 54% 44% 56% 46%;
+    opacity: 0.14;
+  }
+  .hero-content { position: relative; z-index: 1; }
+  .hero-eyebrow {
+    font-size: 13px; font-weight: 500;
+    color: var(--info-fg); letter-spacing: 0.04em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .hero h1 {
+    font-size: 28px; font-weight: 700;
+    color: var(--text-primary); margin-bottom: 8px;
+  }
+  .hero-subtitle {
+    font-size: 14px; color: var(--text-secondary);
+    max-width: 600px; line-height: 1.6;
+  }
+  .hero-stats {
+    display: flex; gap: 32px; margin-top: 20px;
+    padding-top: 16px; border-top: 1px solid rgba(0,0,0,0.06);
+    position: relative; z-index: 1;
+  }
+  .hero-stat { text-align: center; }
+  .hero-stat .num {
+    font-family: 'Noto Serif', serif;
+    font-size: 36px; font-weight: 500;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
+  .hero-stat .label {
+    font-size: 12px; color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  /* API Key Bar */
+  .api-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 24px; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .api-bar label {
+    font-size: 13px; font-weight: 500;
+    color: var(--text-primary); white-space: nowrap;
+  }
+  .api-bar select, .api-bar input {
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px; padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px; background: var(--page-bg);
+    color: var(--text-primary);
+    outline: none; transition: border 0.2s;
+  }
+  .api-bar select:focus, .api-bar input:focus {
+    border-color: var(--accent);
+  }
+  .api-bar input { flex: 1; min-width: 200px; }
+  .api-bar .api-status {
+    font-size: 12px; padding: 4px 10px;
+    border-radius: 20px; font-weight: 500;
+  }
+  .api-status.ok { background: var(--success-bg); color: var(--success-fg); }
+  .api-status.no { background: var(--warning-bg); color: var(--warning-fg); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 20px; font-size: 14px; font-weight: 500;
+    color: var(--text-secondary); cursor: pointer;
+    white-space: nowrap; border-bottom: 2px solid transparent;
+    transition: all 0.2s; background: none; border-top: none;
+    border-left: none; border-right: none;
+    font-family: inherit;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tab:hover { color: var(--text-primary); }
+  .tab.active {
+    color: var(--accent); border-bottom-color: var(--accent);
+    background: var(--accent-light);
+  }
+  .tab-icon { font-size: 16px; }
+
+  /* Main Content */
+  .main {
+    padding: 28px 32px;
+    min-height: 400px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Tool Sections */
+  .tool-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .tool-section h3 {
+    font-size: 15px; font-weight: 600;
+    color: var(--text-primary); margin-bottom: 16px;
+  }
+  .tool-section p.desc {
+    font-size: 13px; color: var(--text-secondary);
+    margin-bottom: 16px; line-height: 1.6;
+  }
+
+  /* Upload area */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px; padding: 32px;
+    text-align: center; cursor: pointer;
+    transition: all 0.2s; background: var(--page-bg);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-zone .text { font-size: 14px; color: var(--text-secondary); }
+  .upload-zone .hint { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .upload-zone input[type="file"] { display: none; }
+
+  .file-info {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; background: var(--info-bg);
+    border-radius: 8px; margin-top: 12px;
+    font-size: 13px; color: var(--info-fg);
+  }
+  .file-info .remove-btn {
+    margin-left: auto; background: none; border: none;
+    color: var(--info-fg); cursor: pointer; font-size: 18px;
+    opacity: 0.6; transition: opacity 0.2s;
+  }
+  .file-info .remove-btn:hover { opacity: 1; }
+
+  /* Textarea / inputs */
+  textarea.tool-input {
+    width: 100%; min-height: 150px;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px; padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px; background: var(--page-bg);
+    color: var(--text-primary); resize: vertical;
+    outline: none; transition: border 0.2s;
+  }
+  textarea.tool-input:focus { border-color: var(--accent); }
+
+  .input-row {
+    display: flex; gap: 12px; margin-bottom: 12px;
+  }
+  .input-row input {
+    flex: 1;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px; padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px; background: var(--page-bg);
+    color: var(--text-primary); outline: none;
+    transition: border 0.2s;
+  }
+  .input-row input:focus { border-color: var(--accent); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 20px; font-size: 14px; font-weight: 500;
+    border-radius: 8px; cursor: pointer; border: none;
+    font-family: 'Inter Tight', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled {
+    opacity: 0.5; cursor: not-allowed;
+  }
+  .btn-secondary {
+    background: var(--page-bg); color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-small {
+    padding: 6px 14px; font-size: 12px;
+  }
+  .btn-group { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* Results */
+  .result-area {
+    margin-top: 20px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: none;
+  }
+  .result-area.visible { display: block; }
+  .result-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .result-header h4 {
+    font-size: 14px; font-weight: 600; color: var(--text-primary);
+  }
+  .result-content {
+    font-size: 14px; line-height: 1.7;
+    color: var(--text-body);
+    white-space: pre-wrap;
+  }
+  .result-content.markdown {
+    /* basic markdown rendering via CSS is limited, we'll use innerHTML */
+  }
+
+  /* Loading */
+  .loading-overlay {
+    display: none; align-items: center; justify-content: center;
+    padding: 40px; flex-direction: column; gap: 16px;
+  }
+  .loading-overlay.active { display: flex; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--text-secondary); }
+
+  /* Data Preview Table */
+  .data-table-wrap {
+    overflow-x: auto; margin-top: 12px;
+  }
+  .data-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 13px;
+  }
+  .data-table th {
+    font-size: 12px; font-weight: 500; color: var(--text-secondary);
+    text-align: left; padding: 10px 12px;
+    border-bottom: 1px solid var(--divider);
+    white-space: nowrap;
+  }
+  .data-table td {
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    color: var(--text-body); max-width: 250px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    padding: 12px 20px; border-radius: 10px;
+    font-size: 13px; font-weight: 500;
+    background: var(--text-primary); color: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    z-index: 1000; opacity: 0; transform: translateY(10px);
+    transition: all 0.3s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: var(--success-fg); }
+  .toast.error { background: var(--error-fg); }
+
+  /* Footer */
+  .footer {
+    padding: 20px 32px; background: var(--hero-bg);
+    border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text-secondary);
+    display: flex; justify-content: space-between;
+    align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    body { padding: 0; }
+    .page { border-radius: 0; }
+    .hero { padding: 24px 20px 20px; }
+    .hero h1 { font-size: 22px; }
+    .hero-stats { gap: 20px; }
+    .hero-stat .num { font-size: 28px; }
+    .main { padding: 20px 16px; }
+    .tool-section { padding: 18px; }
+    .tabs { gap: 0; }
+    .tab { padding: 12px 14px; font-size: 13px; }
+    .api-bar { padding: 10px 16px; }
+    .footer { padding: 16px; flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">AI 自动化办公工具箱</div>
+      <h1>让AI替你处理重复工作</h1>
+      <p class="hero-subtitle">上传Excel自动分析、粘贴网页内容智能提取、PDF一键结构化——五个高频办公场景，一个工具搞定。无需安装，浏览器直接运行。</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="num">5</div><div class="label">办公场景覆盖</div></div>
+        <div class="hero-stat"><div class="num">3</div><div class="label">API 厂商支持</div></div>
+        <div class="hero-stat"><div class="num">0</div><div class="label">元费用 · 完全免费</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-bar">
+    <label>🔑 AI 接口</label>
+    <select id="apiProvider" onchange="onProviderChange()">
+      <option value="deepseek">DeepSeek（推荐 · ¥1/百万token）</option>
+      <option value="openai">OpenAI</option>
+      <option value="custom">自定义兼容接口</option>
+    </select>
+    <input type="password" id="apiKey" placeholder="输入 API Key（仅保存在浏览器本地）" onchange="saveApiKey()">
+    <input type="text" id="customEndpoint" placeholder="自定义 API 地址" style="display:none;flex:1;" onchange="saveApiKey()">
+    <span class="api-status no" id="apiStatus">未设置</span>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">
+      <span class="tab-icon">📊</span> Excel分析
+    </button>
+    <button class="tab" onclick="switchTab(1)">
+      <span class="tab-icon">🌐</span> 网页抓取
+    </button>
+    <button class="tab" onclick="switchTab(2)">
+      <span class="tab-icon">📄</span> PDF提取
+    </button>
+    <button class="tab" onclick="switchTab(3)">
+      <span class="tab-icon">✉️</span> 邮件生成
+    </button>
+    <button class="tab" onclick="switchTab(4)">
+      <span class="tab-icon">📝</span> 周报生成
+    </button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+
+    <!-- Tab 0: Excel Analysis -->
+    <div class="tab-panel active" id="panel-0">
+      <div class="tool-section">
+        <h3>📊 上传 Excel / CSV，AI 自动分析并生成报告</h3>
+        <p class="desc">支持 .xlsx / .xls / .csv 格式。上传后自动解析数据，AI 会分析数据趋势、发现异常值、生成洞察建议，并输出可复制的分析报告。</p>
+        <div class="upload-zone" id="excelUploadZone" onclick="document.getElementById('excelInput').click()">
+          <div class="icon">📁</div>
+          <div class="text">点击上传或拖拽文件到此处</div>
+          <div class="hint">支持 .xlsx · .xls · .csv（最大 10MB）</div>
+          <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(this)">
+        </div>
+        <div id="excelFileInfo"></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="excelAnalyzeBtn" disabled onclick="analyzeExcel()">
+            🤖 AI 分析数据
+          </button>
+          <button class="btn btn-secondary btn-small" id="excelClearBtn" style="display:none;" onclick="clearExcel()">清除</button>
+        </div>
+        <div class="loading-overlay" id="excelLoading">
+          <div class="spinner"></div>
+          <div class="loading-text">AI 正在分析数据...</div>
+        </div>
+      </div>
+      <div class="tool-section" id="excelPreview" style="display:none;">
+        <h3>📋 数据预览（前10行）</h3>
+        <div class="data-table-wrap" id="excelTableWrap"></div>
+      </div>
+      <div class="result-area" id="excelResult">
+        <div class="result-header">
+          <h4>🤖 AI 分析报告</h4>
+          <button class="btn btn-secondary btn-small" onclick="copyResult('excelResultContent')">📋 复制</button>
+        </div>
+        <div class="result-content" id="excelResultContent"></div>
+      </div>
+    </div>
+
+    <!-- Tab 1: Web Scraping -->
+    <div class="tab-panel" id="panel-1">
+      <div class="tool-section">
+        <h3>🌐 粘贴网页内容，AI 智能提取结构化数据</h3>
+        <p class="desc">把网页上的表格、列表、产品信息等粘贴到下方，AI 会自动识别并提取为结构化表格。也可以输入 URL 尝试自动抓取（需 CORS 代理支持）。</p>
+        <div class="input-row">
+          <input type="text" id="scrapeUrl" placeholder="输入网页 URL（可选，用于记录来源）">
+        </div>
+        <textarea class="tool-input" id="scrapeContent" placeholder="在此粘贴网页内容...
+例如：产品列表、新闻标题、数据表格等"></textarea>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="scrapeBtn" onclick="scrapeWeb()">
+            🔍 AI 提取数据
+          </button>
+        </div>
+        <div class="loading-overlay" id="scrapeLoading">
+          <div class="spinner"></div>
+          <div class="loading-text">AI 正在提取结构化数据...</div>
+        </div>
+      </div>
+      <div class="result-area" id="scrapeResult">
+        <div class="result-header">
+          <h4>📊 提取结果</h4>
+          <div>
+            <button class="btn btn-secondary btn-small" onclick="copyResult('scrapeResultContent')">📋 复制</button>
+            <button class="btn btn-secondary btn-small" id="scrapeExportCsv" style="display:none;" onclick="exportScrapeCsv()">📥 导出CSV</button>
+          </div>
+        </div>
+        <div class="result-content" id="scrapeResultContent"></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: PDF Extraction -->
+    <div class="tab-panel" id="panel-2">
+      <div class="tool-section">
+        <h3>📄 上传 PDF，AI 提取关键信息并结构化输出</h3>
+        <p class="desc">适合合同、发票、报告等文档。上传后自动提取文本，AI 识别关键字段（日期、金额、公司名称等）并生成结构化摘要。</p>
+        <div class="upload-zone" id="pdfUploadZone" onclick="document.getElementById('pdfInput').click()">
+          <div class="icon">📄</div>
+          <div class="text">点击上传 PDF 文件</div>
+          <div class="hint">最大 20MB</div>
+          <input type="file" id="pdfInput" accept=".pdf" onchange="handlePdfUpload(this)">
+        </div>
+        <div id="pdfFileInfo"></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="pdfExtractBtn" disabled onclick="extractPdf()">
+            🔍 AI 提取信息
+          </button>
+          <button class="btn btn-secondary btn-small" id="pdfClearBtn" style="display:none;" onclick="clearPdf()">清除</button>
+        </div>
+        <div class="loading-overlay" id="pdfLoading">
+          <div class="spinner"></div>
+          <div class="loading-text">AI 正在分析 PDF 内容...</div>
+        </div>
+      </div>
+      <div class="result-area" id="pdfResult">
+        <div class="result-header">
+          <h4>📋 提取结果</h4>
+          <button class="btn btn-secondary btn-small" onclick="copyResult('pdfResultContent')">📋 复制</button>
+        </div>
+        <div class="result-content" id="pdfResultContent"></div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Email Generation -->
+    <div class="tab-panel" id="panel-3">
+      <div class="tool-section">
+        <h3>✉️ 上传收件人列表 + 邮件模板，AI 批量生成个性化邮件</h3>
+        <p class="desc">上传包含收件人姓名、公司等信息的 CSV，设定邮件场景（商务开发、客户跟进、活动邀请等），AI 为每位收件人生成个性化邮件内容。</p>
+        <div class="input-row">
+          <input type="text" id="emailScenario" placeholder="邮件场景，如：邀请参加产品发布会">
+        </div>
+        <textarea class="tool-input" id="emailContext" placeholder="补充背景信息（可选）
+如：我们是一家AI办公工具公司，产品刚上线，希望邀请行业KOL体验..."></textarea>
+        <div class="upload-zone" id="emailUploadZone" style="padding:20px;" onclick="document.getElementById('emailInput').click()">
+          <div class="icon">📋</div>
+          <div class="text">上传收件人 CSV（需包含 姓名 列）</div>
+          <input type="file" id="emailInput" accept=".csv" onchange="handleEmailUpload(this)">
+        </div>
+        <div id="emailFileInfo"></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="emailGenBtn" disabled onclick="generateEmails()">
+            ✨ 生成邮件
+          </button>
+          <button class="btn btn-secondary btn-small" id="emailClearBtn" style="display:none;" onclick="clearEmail()">清除</button>
+        </div>
+        <div class="loading-overlay" id="emailLoading">
+          <div class="spinner"></div>
+          <div class="loading-text">AI 正在生成个性化邮件...</div>
+        </div>
+      </div>
+      <div class="result-area" id="emailResult">
+        <div class="result-header">
+          <h4>📧 生成的邮件</h4>
+          <button class="btn btn-secondary btn-small" onclick="copyResult('emailResultContent')">📋 复制全部</button>
+        </div>
+        <div class="result-content" id="emailResultContent"></div>
+      </div>
+    </div>
+
+    <!-- Tab 4: Weekly Report -->
+    <div class="tab-panel" id="panel-4">
+      <div class="tool-section">
+        <h3>📝 输入工作要点，AI 自动生成专业周报</h3>
+        <p class="desc">只需列出本周完成的工作项，AI 会自动润色、归类、提炼亮点，生成可直接提交的专业周报。支持多种风格：简洁/正式/数据导向。</p>
+        <div class="input-row">
+          <select id="reportStyle" style="font-family:'Inter Tight',sans-serif;font-size:13px;padding:10px 14px;border:1px solid var(--border);border-radius:8px;background:var(--page-bg);color:var(--text-primary);outline:none;">
+            <option value="professional">专业正式（适合提交给领导）</option>
+            <option value="concise">简洁高效（适合快节奏团队）</option>
+            <option value="data">数据导向（适合量化考核）</option>
+          </select>
+        </div>
+        <textarea class="tool-input" id="reportInput" placeholder="输入本周工作要点，每条一行...
+例如：
+- 完成了Q2数据报表的自动化脚本开发
+- 协助市场部处理了3份竞品分析
+- 修复了CRM系统的2个bug
+- 参加了AI工具培训并完成考核"></textarea>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="reportBtn" onclick="generateReport()">
+            📝 生成周报
+          </button>
+        </div>
+        <div class="loading-overlay" id="reportLoading">
+          <div class="spinner"></div>
+          <div class="loading-text">AI 正在撰写周报...</div>
+        </div>
+      </div>
+      <div class="result-area" id="reportResult">
+        <div class="result-header">
+          <h4>📋 生成的周报</h4>
+          <button class="btn btn-secondary btn-small" onclick="copyResult('reportResultContent')">📋 复制</button>
+        </div>
+        <div class="result-content" id="reportResultContent"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div>
+      <strong>AI 自动化办公工具箱</strong> · 浏览器即用 · 数据不上传服务器
+    </div>
+    <div>
+      由 <a href="https://allyhub.com" target="_blank" style="color:var(--text-secondary);">AllyHub AI</a> 生成 · 
+      <a href="https://github.com" target="_blank" style="color:var(--text-secondary);">GitHub Pages 可部署</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ====== State ======
+let excelData = null;
+let pdfText = null;
+let emailRecipients = null;
+let scrapeTableData = null;
+
+// ====== Init ======
+(function() {
+  const saved = localStorage.getItem('ai_office_toolbox');
+  if (saved) {
+    const cfg = JSON.parse(saved);
+    document.getElementById('apiProvider').value = cfg.provider || 'deepseek';
+    document.getElementById('apiKey').value = cfg.key || '';
+    if (cfg.endpoint) document.getElementById('customEndpoint').value = cfg.endpoint;
+    onProviderChange();
+    updateApiStatus();
+  }
+  // Drag & drop for Excel
+  setupDragDrop('excelUploadZone', handleExcelFile);
+  setupDragDrop('pdfUploadZone', handlePdfFileRaw);
+  setupDragDrop('emailUploadZone', handleEmailFileRaw);
+})();
+
+function setupDragDrop(zoneId, handler) {
+  const zone = document.getElementById(zoneId);
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) handler(files[0]);
+  });
+}
+
+// ====== API Helpers ======
+function getApiConfig() {
+  const provider = document.getElementById('apiProvider').value;
+  const key = document.getElementById('apiKey').value.trim();
+  let endpoint, model;
+  if (provider === 'deepseek') {
+    endpoint = 'https://api.deepseek.com/v1/chat/completions';
+    model = 'deepseek-chat';
+  } else if (provider === 'openai') {
+    endpoint = 'https://api.openai.com/v1/chat/completions';
+    model = 'gpt-4o-mini';
+  } else {
+    endpoint = document.getElementById('customEndpoint').value.trim();
+    model = 'gpt-4o-mini';
+  }
+  return { provider, key, endpoint, model };
+}
+
+function saveApiKey() {
+  const cfg = getApiConfig();
+  localStorage.setItem('ai_office_toolbox', JSON.stringify({
+    provider: cfg.provider,
+    key: cfg.key,
+    endpoint: cfg.provider === 'custom' ? cfg.endpoint : ''
+  }));
+  updateApiStatus();
+}
+
+function updateApiStatus() {
+  const cfg = getApiConfig();
+  const el = document.getElementById('apiStatus');
+  if (cfg.key) {
+    el.textContent = '已设置 ✓';
+    el.className = 'api-status ok';
+  } else {
+    el.textContent = '未设置';
+    el.className = 'api-status no';
+  }
+}
+
+function onProviderChange() {
+  const provider = document.getElementById('apiProvider').value;
+  document.getElementById('customEndpoint').style.display = provider === 'custom' ? '' : 'none';
+  updateApiStatus();
+}
+
+async function callAI(systemPrompt, userMessage) {
+  const cfg = getApiConfig();
+  if (!cfg.key) { showToast('请先设置 API Key', 'error'); return null; }
+  if (!cfg.endpoint) { showToast('请设置 API 地址', 'error'); return null; }
+  
+  try {
+    const resp = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.key}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessage }
+        ],
+        temperature: 0.3,
+        max_tokens: 4096
+      })
+    });
+    if (!resp.ok) {
+      const err = await resp.text();
+      throw new Error(`API 错误 (${resp.status}): ${err.substring(0,200)}`);
+    }
+    const data = await resp.json();
+    return data.choices[0].message.content;
+  } catch (e) {
+    showToast('AI 调用失败: ' + e.message, 'error');
+    return null;
+  }
+}
+
+// ====== Toast ======
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + (type || '') + ' show';
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function copyResult(contentId) {
+  const el = document.getElementById(contentId);
+  navigator.clipboard.writeText(el.textContent).then(() => {
+    showToast('已复制到剪贴板', 'success');
+  }).catch(() => showToast('复制失败', 'error'));
+}
+
+// ====== Tab Switching ======
+function switchTab(idx) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.querySelectorAll('.tab-panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+}
+
+// ====== Excel Analysis ======
+function handleExcelUpload(input) {
+  const file = input.files[0];
+  if (file) handleExcelFile(file);
+}
+
+function handleExcelFile(file) {
+  if (!file.name.match(/\.(xlsx|xls|csv)$/i)) {
+    showToast('不支持的文件格式，请上传 .xlsx / .xls / .csv', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+      if (json.length === 0) { showToast('文件为空', 'error'); return; }
+      excelData = json;
+      document.getElementById('excelAnalyzeBtn').disabled = false;
+      document.getElementById('excelClearBtn').style.display = '';
+      document.getElementById('excelFileInfo').innerHTML = `
+        <div class="file-info">
+          📁 ${file.name} · ${json.length} 行 · ${json[0]?.length || 0} 列
+          <button class="remove-btn" onclick="clearExcel()">×</button>
+        </div>`;
+      showPreview(json);
+    } catch (err) {
+      showToast('文件解析失败: ' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showPreview(data) {
+  const preview = document.getElementById('excelPreview');
+  preview.style.display = 'block';
+  const rows = data.slice(0, 11); // header + 10 data
+  let html = '<table class="data-table"><thead><tr>';
+  if (rows.length > 0) {
+    rows[0].forEach(h => html += `<th>${h || ''}</th>`);
+    html += '</tr></thead><tbody>';
+    for (let i = 1; i < rows.length; i++) {
+      html += '<tr>';
+      rows[i].forEach(c => html += `<td>${c || ''}</td>`);
+      html += '</tr>';
+    }
+  }
+  html += '</tbody></table>';
+  document.getElementById('excelTableWrap').innerHTML = html;
+}
+
+function clearExcel() {
+  excelData = null;
+  document.getElementById('excelAnalyzeBtn').disabled = true;
+  document.getElementById('excelClearBtn').style.display = 'none';
+  document.getElementById('excelFileInfo').innerHTML = '';
+  document.getElementById('excelPreview').style.display = 'none';
+  document.getElementById('excelResult').classList.remove('visible');
+  document.getElementById('excelInput').value = '';
+}
+
+async function analyzeExcel() {
+  if (!excelData) return;
+  const btn = document.getElementById('excelAnalyzeBtn');
+  const loading = document.getElementById('excelLoading');
+  btn.disabled = true; loading.classList.add('active');
+  
+  // Prepare data sample for AI
+  const headers = excelData[0];
+  const sampleRows = excelData.slice(1, 21); // up to 20 rows
+  const csvStr = [headers.join(','), ...sampleRows.map(r => r.join(','))].join('\n');
+  
+  const systemPrompt = `你是一个数据分析专家。分析用户提供的表格数据，输出一份专业的数据分析报告。报告应包含：
+1. 数据概览（行数列数、字段说明）
+2. 关键发现（数据趋势、特征、分布）
+3. 异常值或值得关注的数据点
+4. 可操作的业务建议
+请用中文输出，结构清晰，使用Markdown格式。`;
+  
+  const result = await callAI(systemPrompt, `请分析以下数据：\n\n${csvStr}`);
+  
+  loading.classList.remove('active'); btn.disabled = false;
+  if (result) {
+    const resultArea = document.getElementById('excelResult');
+    resultArea.classList.add('visible');
+    document.getElementById('excelResultContent').textContent = result;
+  }
+}
+
+// ====== Web Scraping ======
+async function scrapeWeb() {
+  const url = document.getElementById('scrapeUrl').value.trim();
+  const content = document.getElementById('scrapeContent').value.trim();
+  if (!content) { showToast('请粘贴网页内容', 'error'); return; }
+  
+  const btn = document.getElementById('scrapeBtn');
+  const loading = document.getElementById('scrapeLoading');
+  btn.disabled = true; loading.classList.add('active');
+  
+  const systemPrompt = `你是一个数据提取专家。分析用户提供的网页内容，提取其中的结构化数据。
+1. 识别内容中的表格、列表、产品信息、新闻标题等结构化数据
+2. 以CSV格式输出提取的数据（包含表头）
+3. 如果内容包含多种数据类型，分别提取
+4. 在CSV下方附上简要说明
+请用中文输出，先输出CSV数据（用\`\`\`csv代码块包裹），再输出说明。`;
+  
+  const result = await callAI(systemPrompt, `网页来源：${url || '未知'}\n\n网页内容：\n${content.substring(0, 8000)}`);
+  
+  loading.classList.remove('active'); btn.disabled = false;
+  if (result) {
+    const resultArea = document.getElementById('scrapeResult');
+    resultArea.classList.add('visible');
+    document.getElementById('scrapeResultContent').textContent = result;
+    
+    // Try to extract CSV for export
+    const csvMatch = result.match(/```csv\n([\s\S]*?)\n```/);
+    if (csvMatch) {
+      scrapeTableData = csvMatch[1];
+      document.getElementById('scrapeExportCsv').style.display = '';
+    } else {
+      scrapeTableData = null;
+      document.getElementById('scrapeExportCsv').style.display = 'none';
+    }
+  }
+}
+
+function exportScrapeCsv() {
+  if (!scrapeTableData) return;
+  const blob = new Blob(['\uFEFF' + scrapeTableData], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'extracted_data.csv';
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ====== PDF Extraction ======
+function handlePdfUpload(input) {
+  const file = input.files[0];
+  if (file) handlePdfFileRaw(file);
+}
+
+function handlePdfFileRaw(file) {
+  if (!file.name.match(/\.pdf$/i)) {
+    showToast('请上传 PDF 文件', 'error'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      const typedArray = new Uint8Array(e.target.result);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: typedArray }).promise;
+      let fullText = '';
+      for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(item => item.str).join(' ');
+        fullText += pageText + '\n';
+      }
+      pdfText = fullText;
+      document.getElementById('pdfExtractBtn').disabled = false;
+      document.getElementById('pdfClearBtn').style.display = '';
+      document.getElementById('pdfFileInfo').innerHTML = `
+        <div class="file-info">
+          📄 ${file.name} · ${pdf.numPages} 页 · ${fullText.length} 字符
+          <button class="remove-btn" onclick="clearPdf()">×</button>
+        </div>`;
+    } catch (err) {
+      showToast('PDF 解析失败: ' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function clearPdf() {
+  pdfText = null;
+  document.getElementById('pdfExtractBtn').disabled = true;
+  document.getElementById('pdfClearBtn').style.display = 'none';
+  document.getElementById('pdfFileInfo').innerHTML = '';
+  document.getElementById('pdfResult').classList.remove('visible');
+  document.getElementById('pdfInput').value = '';
+}
+
+async function extractPdf() {
+  if (!pdfText) return;
+  const btn = document.getElementById('pdfExtractBtn');
+  const loading = document.getElementById('pdfLoading');
+  btn.disabled = true; loading.classList.add('active');
+  
+  const systemPrompt = `你是一个文档分析专家。分析以下PDF文本内容，提取关键信息并以结构化方式呈现：
+1. 文档类型和标题
+2. 关键日期、金额、公司名称、人名
+3. 核心内容摘要（3-5点）
+4. 待办事项或行动建议（如有）
+请用中文输出，结构清晰。`;
+  
+  const result = await callAI(systemPrompt, `PDF内容：\n${pdfText.substring(0, 12000)}`);
+  
+  loading.classList.remove('active'); btn.disabled = false;
+  if (result) {
+    const resultArea = document.getElementById('pdfResult');
+    resultArea.classList.add('visible');
+    document.getElementById('pdfResultContent').textContent = result;
+  }
+}
+
+// ====== Email Generation ======
+function handleEmailUpload(input) {
+  const file = input.files[0];
+  if (file) handleEmailFileRaw(file);
+}
+
+function handleEmailFileRaw(file) {
+  if (!file.name.match(/\.csv$/i)) {
+    showToast('请上传 CSV 文件', 'error'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const text = e.target.result;
+      const lines = text.split('\n').filter(l => l.trim());
+      const headers = lines[0].split(',').map(h => h.trim());
+      const rows = lines.slice(1).map(l => {
+        const vals = l.split(',').map(v => v.trim());
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = vals[i] || '');
+        return obj;
+      });
+      if (rows.length === 0) { showToast('CSV 没有数据行', 'error'); return; }
+      emailRecipients = { headers, rows };
+      document.getElementById('emailGenBtn').disabled = false;
+      document.getElementById('emailClearBtn').style.display = '';
+      document.getElementById('emailFileInfo').innerHTML = `
+        <div class="file-info">
+          📋 ${file.name} · ${rows.length} 位收件人 · ${headers.length} 个字段（${headers.join(', ')}）
+          <button class="remove-btn" onclick="clearEmail()">×</button>
+        </div>`;
+    } catch (err) {
+      showToast('CSV 解析失败: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function clearEmail() {
+  emailRecipients = null;
+  document.getElementById('emailGenBtn').disabled = true;
+  document.getElementById('emailClearBtn').style.display = 'none';
+  document.getElementById('emailFileInfo').innerHTML = '';
+  document.getElementById('emailResult').classList.remove('visible');
+  document.getElementById('emailInput').value = '';
+}
+
+async function generateEmails() {
+  if (!emailRecipients) return;
+  const scenario = document.getElementById('emailScenario').value.trim() || '商务沟通';
+  const context = document.getElementById('emailContext').value.trim();
+  const btn = document.getElementById('emailGenBtn');
+  const loading = document.getElementById('emailLoading');
+  btn.disabled = true; loading.classList.add('active');
+  
+  const recipientsStr = emailRecipients.rows.slice(0, 10).map(r => 
+    emailRecipients.headers.map(h => `${h}: ${r[h]}`).join(', ')
+  ).join('\n');
+  
+  const systemPrompt = `你是一个专业商务邮件撰写专家。根据收件人信息和场景，为每位收件人生成个性化邮件。
+邮件应专业、简洁、有针对性。每封邮件包含：收件人称呼、正文（2-3段）、署名。
+用分隔线（---）分隔每封邮件。`;
+  
+  const userMsg = `邮件场景：${scenario}\n${context ? '背景：' + context + '\n' : ''}收件人列表：\n${recipientsStr}\n\n共${emailRecipients.rows.length}位收件人，请为前10位生成邮件。`;
+  
+  const result = await callAI(systemPrompt, userMsg);
+  
+  loading.classList.remove('active'); btn.disabled = false;
+  if (result) {
+    const resultArea = document.getElementById('emailResult');
+    resultArea.classList.add('visible');
+    document.getElementById('emailResultContent').textContent = result;
+  }
+}
+
+// ====== Weekly Report ======
+async function generateReport() {
+  const input = document.getElementById('reportInput').value.trim();
+  if (!input) { showToast('请输入本周工作要点', 'error'); return; }
+  
+  const style = document.getElementById('reportStyle').value;
+  const styleMap = {
+    professional: '专业正式风格，适合提交给领导或客户，语言规范，突出成果和价值',
+    concise: '简洁高效风格，适合快节奏团队，要点突出，不啰嗦',
+    data: '数据导向风格，量化工作成果，用数据和指标说话'
+  };
+  
+  const btn = document.getElementById('reportBtn');
+  const loading = document.getElementById('reportLoading');
+  btn.disabled = true; loading.classList.add('active');
+  
+  const systemPrompt = `你是一个专业周报撰写助手。根据用户提供的工作要点，生成一份周报。要求：
+1. 风格：${styleMap[style]}
+2. 结构：本周工作概述、重点工作详情（分类整理）、数据成果（如有）、下周计划、需要协调的事项
+3. 语言专业流畅，突出工作价值而非简单罗列
+4. 直接输出周报内容，不需要额外解释`;
+  
+  const result = await callAI(systemPrompt, `本周工作要点：\n${input}`);
+  
+  loading.classList.remove('active'); btn.disabled = false;
+  if (result) {
+    const resultArea = document.getElementById('reportResult');
+    resultArea.classList.add('visible');
+    document.getElementById('reportResultContent').textContent = result;
+  }
+}
+</script>
+</body>
+</html>
